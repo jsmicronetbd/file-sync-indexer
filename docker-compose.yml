@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-q", "-d", $DB_NAME, "-U", $DB_USER ]
+      timeout: 45s
+      interval: 10s
+      retries: 10
+    restart: always
+    environment:
+      POSTGRES_USER: $DB_USER
+      POSTGRES_PASSWORD: $DB_PASS
+      POSTGRES_DB: $DB_NAME
+    volumes:
+      - ./docker/init-database/:/docker-entrypoint-initdb.d/
+      - file-sync-database:/var/lib/postgresql/data
+      - file-sync-database-backup:/backup
+
+  app:
+    depends_on:
+      db:
+        condition: service_healthy
+    build:
+      args:
+        GITHUB_TOKEN: $GITHUB_TOKEN
+      context: .
+      dockerfile: ./Dockerfile
+    restart: on-failure
+    env_file:
+      - .env
+
+volumes:
+  file-sync-database:
+    driver: local
+    driver_opts:
+      type: ${VOLUME_DBDATA_DRIVER_TYPE}
+      device: ${VOLUME_DBDATA_DRIVER_PATH}
+      o: ${VOLUME_DBDATA_DRIVER_OPTS}
+  file-sync-database-backup:
+    driver: local
+    driver_opts:
+      type: ${VOLUME_BACKUP_DRIVER_TYPE}
+      device: ${VOLUME_BACKUP_DRIVER_PATH}
+      o: ${VOLUME_BACKUP_DRIVER_OPTS}
